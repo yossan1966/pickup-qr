@@ -1,0 +1,476 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>引渡し訓練 QR受付スキャナー</title>
+  <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
+  <style>
+    :root {
+      --bg: #f1f5f9;
+      --surface: #ffffff;
+      --text: #0f172a;
+      --muted: #64748b;
+      --primary: #1d4ed8;
+      --primary-hover: #1e40af;
+      --ok-bg: #ecfdf5;
+      --ok-border: #10b981;
+      --ok-text: #065f46;
+      --warn-bg: #fffbeb;
+      --warn-border: #f59e0b;
+      --warn-text: #92400e;
+      --err-bg: #fef2f2;
+      --err-border: #ef4444;
+      --err-text: #991b1b;
+    }
+    * { box-sizing: border-box; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Hiragino Sans", "Yu Gothic", "Noto Sans JP", sans-serif;
+      margin: 0;
+      padding: 16px;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+    }
+    .container {
+      max-width: 480px;
+      margin: 0 auto;
+    }
+    header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 12px;
+    }
+    h1 {
+      font-size: 19px;
+      margin: 0;
+      font-weight: 700;
+      letter-spacing: -0.01em;
+    }
+    .icon-btn {
+      background: var(--surface);
+      border: 1px solid #cbd5e1;
+      border-radius: 8px;
+      padding: 6px 10px;
+      font-size: 13px;
+      color: var(--text);
+      cursor: pointer;
+    }
+    .card {
+      background: var(--surface);
+      border-radius: 14px;
+      padding: 14px;
+      box-shadow: 0 1px 3px rgba(15, 23, 42, 0.08);
+      margin-bottom: 12px;
+    }
+    #settingsPanel {
+      display: none;
+      border: 1px solid #cbd5e1;
+    }
+    #settingsPanel.open { display: block; }
+    .settings-label {
+      display: block;
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--muted);
+      margin-bottom: 6px;
+    }
+    .settings-row {
+      display: flex;
+      gap: 8px;
+    }
+    .settings-row input {
+      flex: 1;
+      padding: 8px 10px;
+      border: 1px solid #cbd5e1;
+      border-radius: 8px;
+      font-size: 13px;
+    }
+    .warn-banner {
+      background: var(--warn-bg);
+      border: 1px solid #fcd34d;
+      color: var(--warn-text);
+      padding: 10px 12px;
+      border-radius: 10px;
+      font-size: 13px;
+      margin-bottom: 12px;
+      display: none;
+    }
+    .warn-banner.show { display: block; }
+    #reader-wrap {
+      position: relative;
+      width: 100%;
+      border-radius: 12px;
+      overflow: hidden;
+      background: #0f172a;
+      min-height: 220px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      margin-bottom: 12px;
+    }
+    #reader { width: 100%; }
+    .reader-placeholder {
+      color: #cbd5e1;
+      font-size: 14px;
+      text-align: center;
+      padding: 24px;
+    }
+    .controls {
+      display: flex;
+      gap: 8px;
+      margin-bottom: 10px;
+    }
+    .btn {
+      flex: 1;
+      padding: 12px 14px;
+      border: none;
+      border-radius: 10px;
+      font-size: 15px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .btn-primary { background: var(--primary); color: #fff; }
+    .btn-primary:hover { background: var(--primary-hover); }
+    .btn-secondary { background: #e2e8f0; color: var(--text); }
+    .btn:disabled { opacity: 0.5; cursor: not-allowed; }
+    .sound-toggle {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 13px;
+      color: var(--muted);
+      justify-content: flex-end;
+    }
+    .manual-box {
+      display: flex;
+      gap: 8px;
+    }
+    .manual-box input {
+      flex: 1;
+      padding: 11px 12px;
+      border: 1px solid #cbd5e1;
+      border-radius: 10px;
+      font-size: 15px;
+    }
+    .manual-box button {
+      padding: 11px 18px;
+      border: none;
+      border-radius: 10px;
+      background: #334155;
+      color: #fff;
+      font-weight: 700;
+      font-size: 14px;
+      cursor: pointer;
+    }
+    #status {
+      padding: 14px;
+      border-radius: 12px;
+      background: var(--surface);
+      border-left: 6px solid #94a3b8;
+      box-shadow: 0 1px 3px rgba(15, 23, 42, 0.08);
+      font-size: 14px;
+      line-height: 1.5;
+      margin-bottom: 12px;
+      word-break: break-word;
+    }
+    #status.ok { background: var(--ok-bg); border-left-color: var(--ok-border); color: var(--ok-text); }
+    #status.duplicate { background: var(--warn-bg); border-left-color: var(--warn-border); color: var(--warn-text); }
+    #status.error { background: var(--err-bg); border-left-color: var(--err-border); color: var(--err-text); }
+    .status-title { font-size: 16px; font-weight: 700; }
+    .student-list { margin: 8px 0 4px; padding-left: 20px; font-size: 16px; font-weight: 700; }
+    .meta { font-size: 12px; color: var(--muted); margin-top: 4px; }
+    .history-title {
+      font-size: 13px;
+      font-weight: 700;
+      color: var(--muted);
+      margin: 0 0 8px;
+    }
+    .history-list {
+      list-style: none;
+      margin: 0;
+      padding: 0;
+    }
+    .history-item {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 8px;
+      padding: 8px 0;
+      border-top: 1px solid #e2e8f0;
+      font-size: 13px;
+    }
+    .history-item:first-child { border-top: none; padding-top: 0; }
+    .badge {
+      display: inline-block;
+      padding: 2px 7px;
+      border-radius: 999px;
+      font-size: 11px;
+      font-weight: 700;
+      white-space: nowrap;
+    }
+    .badge-ok { background: #d1fae5; color: #065f46; }
+    .badge-dup { background: #fef3c7; color: #92400e; }
+    .badge-err { background: #fee2e2; color: #991b1b; }
+    .history-time { font-size: 11px; color: var(--muted); white-space: nowrap; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <h1>引渡し訓練 QR受付</h1>
+      <button class="icon-btn" onclick="toggleSettings()">API設定</button>
+    </header>
+
+    <div id="settingsPanel" class="card">
+      <label class="settings-label" for="gasUrlInput">GASウェブアプリのURL（/exec）</label>
+      <div class="settings-row">
+        <input id="gasUrlInput" type="url" placeholder="https://script.google.com/macros/s/.../exec">
+        <button class="icon-btn" onclick="saveGasUrl()">保存</button>
+      </div>
+      <div class="meta">保存したURLはこの端末のブラウザに記憶されます。</div>
+    </div>
+
+    <div id="urlWarning" class="warn-banner">
+      GASウェブアプリのURLが未設定です。右上の「API設定」から <code>/exec</code> で終わるURLを登録してください。
+    </div>
+
+    <div class="card">
+      <div id="reader-wrap">
+        <div id="reader"></div>
+        <div id="placeholder" class="reader-placeholder">「カメラ起動」を押すと<br>連続スキャンが始まります</div>
+      </div>
+
+      <div class="controls">
+        <button id="btnStart" class="btn btn-primary" onclick="startCamera()">カメラ起動</button>
+        <button id="btnStop" class="btn btn-secondary" onclick="stopCamera()" disabled>停止</button>
+      </div>
+
+      <label class="sound-toggle">
+        <input type="checkbox" id="soundEnabled" checked>
+        読取時にビープ音を鳴らす
+      </label>
+    </div>
+
+    <div id="status">「カメラ起動」を押して、引渡しカードのQRコードをかざしてください。</div>
+
+    <div class="card">
+      <div class="manual-box">
+        <input id="manualCode" type="text" placeholder="手入力 / バーコードリーダー (例: 1102)" onkeydown="if(event.key==='Enter') submitManual()">
+        <button onclick="submitManual()">受付</button>
+      </div>
+    </div>
+
+    <div class="card" id="historyCard" style="display:none;">
+      <div class="history-title">この端末の受付履歴（最新10件）</div>
+      <ul id="historyList" class="history-list"></ul>
+    </div>
+  </div>
+
+  <script>
+    // ▼ 事前にURLを埋め込んで配布したい場合はここに /exec URL を記入してください
+    const DEFAULT_GAS_URL = '';
+
+    const STORAGE_KEY = 'pickup_drill_gas_url';
+    const COOLDOWN_MS = 2500;
+    const MAX_HISTORY = 10;
+
+    let qrScanner = null;
+    let isRunning = false;
+    let isProcessing = false;
+    let lastCode = '';
+    let lastTime = 0;
+    const historyItems = [];
+
+    function getGasUrl() {
+      return (localStorage.getItem(STORAGE_KEY) || DEFAULT_GAS_URL || '').trim();
+    }
+
+    function updateUrlNotice() {
+      const url = getGasUrl();
+      document.getElementById('urlWarning').classList.toggle('show', !url);
+      document.getElementById('gasUrlInput').value = url;
+    }
+
+    function toggleSettings() {
+      document.getElementById('settingsPanel').classList.toggle('open');
+    }
+
+    function saveGasUrl() {
+      const val = document.getElementById('gasUrlInput').value.trim();
+      localStorage.setItem(STORAGE_KEY, val);
+      updateUrlNotice();
+      document.getElementById('settingsPanel').classList.remove('open');
+      setStatus(val ? '' : 'error', val ? 'API URLを保存しました。' : 'URLが空です。');
+    }
+
+    function beep(freq, ms) {
+      if (!document.getElementById('soundEnabled').checked) return;
+      try {
+        const ctx = new (window.AudioContext || window.webkitAudioContext)();
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.frequency.value = freq;
+        gain.gain.value = 0.2;
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start();
+        setTimeout(() => { osc.stop(); ctx.close(); }, ms);
+      } catch (_) {}
+    }
+
+    function escapeHtml(str) {
+      return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+
+    function setStatus(type, html) {
+      const el = document.getElementById('status');
+      el.className = type;
+      el.innerHTML = html;
+    }
+
+    function addHistory(type, time, summary) {
+      historyItems.unshift({ type, time, summary });
+      if (historyItems.length > MAX_HISTORY) historyItems.pop();
+      const card = document.getElementById('historyCard');
+      const list = document.getElementById('historyList');
+      card.style.display = 'block';
+      list.innerHTML = historyItems.map(item => {
+        const badgeCls = item.type === 'ok' ? 'badge-ok' : (item.type === 'duplicate' ? 'badge-dup' : 'badge-err');
+        const badgeTxt = item.type === 'ok' ? '完了' : (item.type === 'duplicate' ? '済' : 'エラー');
+        return `<li class="history-item">
+          <div><span class="badge ${badgeCls}">${badgeTxt}</span> ${escapeHtml(item.summary)}</div>
+          <span class="history-time">${escapeHtml(item.time)}</span>
+        </li>`;
+      }).join('');
+    }
+
+    async function handleScan(rawCode) {
+      const code = String(rawCode || '').trim();
+      if (!code || isProcessing) return;
+
+      const gasUrl = getGasUrl();
+      if (!gasUrl) {
+        setStatus('error', 'GASウェブアプリのURLが未設定です。右上の「API設定」から登録してください。');
+        return;
+      }
+
+      const now = Date.now();
+      if (code === lastCode && now - lastTime < COOLDOWN_MS) return;
+      lastCode = code;
+      lastTime = now;
+      isProcessing = true;
+
+      setStatus('', `照会中...（コード: ${escapeHtml(code)}）`);
+
+      try {
+        // text/plain にすることで CORS プリフライト(OPTIONS)を回避してGASと通信する
+        const res = await fetch(gasUrl, {
+          method: 'POST',
+          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+          body: JSON.stringify({ code }),
+          redirect: 'follow',
+        });
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const data = await res.json();
+
+        if (data.status === 'ok') {
+          beep(880, 120);
+          const list = data.students.map(s => `<li>${escapeHtml(s.grade)}年${escapeHtml(s.cls)}組 ${escapeHtml(s.name)}</li>`).join('');
+          setStatus(
+            'ok',
+            `<div class="status-title">受付完了（${escapeHtml(data.checkedAt)}）</div>` +
+            `<ul class="student-list">${list}</ul>` +
+            `<div class="meta">家族QRキー: ${escapeHtml(data.key)}</div>`
+          );
+          const names = data.students.map(s => s.name).join('・');
+          addHistory('ok', data.checkedAt, names);
+        } else if (data.status === 'duplicate') {
+          beep(440, 220);
+          const list = data.students.map(s => `<li>${escapeHtml(s.grade)}年${escapeHtml(s.cls)}組 ${escapeHtml(s.name)}</li>`).join('');
+          setStatus(
+            'duplicate',
+            `<div class="status-title">受付済み（${escapeHtml(data.checkedAt)}）</div>` +
+            `<ul class="student-list">${list}</ul>` +
+            `<div class="meta">${escapeHtml(data.message)}</div>`
+          );
+          const names = data.students.map(s => s.name).join('・');
+          addHistory('duplicate', data.checkedAt, `${names}（重複）`);
+        } else {
+          beep(260, 300);
+          setStatus('error', `<div class="status-title">エラー</div>${escapeHtml(data.message || '登録できませんでした。')}`);
+          addHistory('error', new Date().toLocaleTimeString('ja-JP'), `${code}: ${data.message || 'エラー'}`);
+        }
+      } catch (err) {
+        beep(260, 300);
+        setStatus(
+          'error',
+          `<div class="status-title">通信エラー</div>スプレッドシートへ登録できませんでした。GASのデプロイ設定（アクセスできるユーザー：全員）とURLを確認してください。<div class="meta">${escapeHtml(err.message || err)}</div>`
+        );
+      } finally {
+        isProcessing = false;
+      }
+    }
+
+    function submitManual() {
+      const input = document.getElementById('manualCode');
+      const val = input.value.trim();
+      if (!val) return;
+      handleScan(val);
+      input.value = '';
+      input.focus();
+    }
+
+    async function startCamera() {
+      if (isRunning) return;
+      document.getElementById('placeholder').style.display = 'none';
+      if (!qrScanner) qrScanner = new Html5Qrcode('reader');
+      try {
+        await qrScanner.start(
+          { facingMode: 'environment' },
+          {
+            fps: 10,
+            qrbox: (viewfinderWidth, viewfinderHeight) => {
+              const size = Math.floor(Math.min(viewfinderWidth, viewfinderHeight) * 0.72);
+              return { width: size, height: size };
+            },
+          },
+          decodedText => handleScan(decodedText),
+          () => {}
+        );
+        isRunning = true;
+        document.getElementById('btnStart').disabled = true;
+        document.getElementById('btnStop').disabled = false;
+        setStatus('', 'カメラ起動中。引渡しカードのQRコードを枠内に合わせてください。');
+      } catch (err) {
+        document.getElementById('placeholder').style.display = 'block';
+        setStatus(
+          'error',
+          `<div class="status-title">カメラを起動できません</div>ブラウザのカメラ許可を確認してください（HTTPS環境が必要です）。<div class="meta">${escapeHtml(err)}</div>`
+        );
+      }
+    }
+
+    async function stopCamera() {
+      if (!qrScanner || !isRunning) return;
+      try {
+        await qrScanner.stop();
+        qrScanner.clear();
+      } catch (_) {}
+      qrScanner = null;
+      isRunning = false;
+      document.getElementById('placeholder').style.display = 'block';
+      document.getElementById('btnStart').disabled = false;
+      document.getElementById('btnStop').disabled = true;
+      setStatus('', 'カメラを停止しました。');
+    }
+
+    updateUrlNotice();
+  </script>
+</body>
+</html>
